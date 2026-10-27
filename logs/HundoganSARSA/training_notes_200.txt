@@ -1,0 +1,10 @@
+
+=== Train model: HundoganSARSA ===
+Random base Avg Time: 266.28
+====
+Candidate 1: val_time=248.89
+Candidate 2: val_time=252.65
+Candidate 3: val_time=250.05
+Training Time: 0.02 minutes
+Q-table size (best): 129 states
+Avg Time: 248.89 | Improve Percentage: +6.53%

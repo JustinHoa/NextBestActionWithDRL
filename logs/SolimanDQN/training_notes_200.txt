@@ -1,0 +1,9 @@
+
+=== Train model: SolimanDQN ===
+Random base Avg Time: 266.28
+====
+Candidate 1: val_time=278.81
+Candidate 2: val_time=278.58
+Candidate 3: val_time=249.21
+Training Time: 22.48 minutes
+Avg Time: 249.21 | Improve Percentage: +6.41%

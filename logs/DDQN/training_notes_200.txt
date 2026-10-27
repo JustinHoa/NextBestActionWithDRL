@@ -1,0 +1,64 @@
+
+=== Train model: DDQN ===
+Random base Avg Time: 266.28
+====
+Training Time: 5.70 minutes
+
+====
+GEN 1 CHECKPOINT EVALUATION
+Checkpoint ep=1000: Avg Time=269.69 | Improvement=-1.28%
+Checkpoint ep=2000: Avg Time=262.70 | Improvement=+1.34%
+Checkpoint ep=3000: Avg Time=271.24 | Improvement=-1.86%
+Checkpoint ep=4000: Avg Time=261.44 | Improvement=+1.82%
+Checkpoint ep=5000: Avg Time=275.79 | Improvement=-3.57%
+Checkpoint ep=6000: Avg Time=256.96 | Improvement=+3.50%
+Gen 1 Final: ep=6000 | Avg Time: 256.96 | Improvement: +3.50%
+Training Time: 9.89 minutes
+
+====
+GEN 2 CHECKPOINT EVALUATION
+Checkpoint ep=1000: Avg Time=258.43 | Improvement=+2.95%
+Checkpoint ep=2000: Avg Time=260.03 | Improvement=+2.35%
+Checkpoint ep=3000: Avg Time=239.67 | Improvement=+9.99%
+Checkpoint ep=4000: Avg Time=259.37 | Improvement=+2.59%
+Checkpoint ep=5000: Avg Time=284.29 | Improvement=-6.76%
+Checkpoint ep=6000: Avg Time=274.00 | Improvement=-2.90%
+Checkpoint ep=7000: Avg Time=278.85 | Improvement=-4.72%
+Checkpoint ep=8000: Avg Time=275.48 | Improvement=-3.46%
+Checkpoint ep=9000: Avg Time=282.99 | Improvement=-6.28%
+Checkpoint ep=10000: Avg Time=255.99 | Improvement=+3.86%
+Gen 2 Final: ep=3000 | Avg Time: 239.67 | Improvement: +9.99%
+Training Time: 8.24 minutes
+
+====
+GEN 3 CHECKPOINT EVALUATION
+Checkpoint ep=1000: Avg Time=281.78 | Improvement=-5.82%
+Checkpoint ep=2000: Avg Time=301.84 | Improvement=-13.36%
+Checkpoint ep=3000: Avg Time=276.08 | Improvement=-3.68%
+Checkpoint ep=4000: Avg Time=252.73 | Improvement=+5.09%
+Checkpoint ep=5000: Avg Time=300.72 | Improvement=-12.93%
+Checkpoint ep=6000: Avg Time=269.84 | Improvement=-1.34%
+Checkpoint ep=7000: Avg Time=293.10 | Improvement=-10.07%
+Checkpoint ep=8000: Avg Time=287.89 | Improvement=-8.12%
+Gen 3 Final: ep=4000 | Avg Time: 252.73 | Improvement: +5.09%
+Training Time: 8.16 minutes
+
+====
+GEN 4 CHECKPOINT EVALUATION
+Checkpoint ep=1000: Avg Time=291.54 | Improvement=-9.49%
+Checkpoint ep=2000: Avg Time=277.95 | Improvement=-4.38%
+Checkpoint ep=3000: Avg Time=271.97 | Improvement=-2.14%
+Checkpoint ep=4000: Avg Time=250.38 | Improvement=+5.97%
+Checkpoint ep=5000: Avg Time=293.00 | Improvement=-10.04%
+Checkpoint ep=6000: Avg Time=272.96 | Improvement=-2.51%
+Checkpoint ep=7000: Avg Time=280.02 | Improvement=-5.16%
+Checkpoint ep=8000: Avg Time=270.53 | Improvement=-1.60%
+Gen 4 Final: ep=4000 | Avg Time: 250.38 | Improvement: +5.97%
+Training Time: 2.95 minutes
+
+====
+GEN 5 CHECKPOINT EVALUATION
+Checkpoint ep=1000: Avg Time=260.75 | Improvement=+2.08%
+Checkpoint ep=2000: Avg Time=243.00 | Improvement=+8.74%
+Checkpoint ep=3000: Avg Time=267.23 | Improvement=-0.36%
+Gen 5 Final: ep=2000 | Avg Time: 243.00 | Improvement: +8.74%

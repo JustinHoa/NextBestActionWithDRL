@@ -1,0 +1,10 @@
+
+=== Train model: FORLAPS ===
+Saved offline transitions: data\offline\forlaps_random_transitions.pkl | n=118491
+Augmented transitions: n=150000
+Saved FORLAPS model: logs\FORLAPS\model_200.pth
+Random base Avg Time: 266.28
+====
+Episode: 6000 episode
+Training Time: 0.83 minutes
+Avg Time: 281.13 | Improve Percentage: -5.58%

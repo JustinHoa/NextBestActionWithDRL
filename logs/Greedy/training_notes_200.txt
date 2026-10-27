@@ -1,0 +1,5 @@
+
+=== Baseline: Greedy ===
+Random base Avg Time: 266.28
+====
+Avg Time: 231.50 | Improve Percentage: +13.06%

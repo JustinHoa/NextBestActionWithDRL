@@ -1,0 +1,79 @@
+
+=== Train model: PerDQN ===
+Random base Avg Time: 266.28
+====
+Training Time: 11.59 minutes
+
+====
+GEN 1 CHECKPOINT EVALUATION
+Checkpoint ep=1000: Avg Time=257.28 | Improvement=+3.38%
+Checkpoint ep=2000: Avg Time=268.85 | Improvement=-0.97%
+Checkpoint ep=3000: Avg Time=265.30 | Improvement=+0.37%
+Checkpoint ep=4000: Avg Time=266.31 | Improvement=-0.01%
+Checkpoint ep=5000: Avg Time=274.38 | Improvement=-3.04%
+Checkpoint ep=6000: Avg Time=281.14 | Improvement=-5.58%
+Gen 1 Final: ep=1000 | Avg Time: 257.28 | Improvement: +3.38%
+
+=== Train model: PerDQN ===
+Random base Avg Time: 266.28
+====
+Training Time: 12.93 minutes
+
+====
+GEN 1 CHECKPOINT EVALUATION
+Checkpoint ep=1000: Avg Time=257.28 | Improvement=+3.38%
+Checkpoint ep=2000: Avg Time=268.85 | Improvement=-0.97%
+Checkpoint ep=3000: Avg Time=265.30 | Improvement=+0.37%
+Checkpoint ep=4000: Avg Time=266.31 | Improvement=-0.01%
+Checkpoint ep=5000: Avg Time=274.38 | Improvement=-3.04%
+Checkpoint ep=6000: Avg Time=281.14 | Improvement=-5.58%
+Gen 1 Final: ep=1000 | Avg Time: 257.28 | Improvement: +3.38%
+Training Time: 31.93 minutes
+
+====
+GEN 2 CHECKPOINT EVALUATION
+Checkpoint ep=1000: Avg Time=252.36 | Improvement=+5.23%
+Checkpoint ep=2000: Avg Time=257.13 | Improvement=+3.44%
+Checkpoint ep=3000: Avg Time=258.64 | Improvement=+2.87%
+Checkpoint ep=4000: Avg Time=260.37 | Improvement=+2.22%
+Checkpoint ep=5000: Avg Time=265.92 | Improvement=+0.13%
+Checkpoint ep=6000: Avg Time=276.11 | Improvement=-3.69%
+Checkpoint ep=7000: Avg Time=280.28 | Improvement=-5.26%
+Checkpoint ep=8000: Avg Time=268.85 | Improvement=-0.97%
+Checkpoint ep=9000: Avg Time=270.26 | Improvement=-1.50%
+Checkpoint ep=10000: Avg Time=262.13 | Improvement=+1.56%
+Gen 2 Final: ep=1000 | Avg Time: 252.36 | Improvement: +5.23%
+Training Time: 26.95 minutes
+
+====
+GEN 3 CHECKPOINT EVALUATION
+Checkpoint ep=1000: Avg Time=276.66 | Improvement=-3.90%
+Checkpoint ep=2000: Avg Time=268.09 | Improvement=-0.68%
+Checkpoint ep=3000: Avg Time=253.48 | Improvement=+4.81%
+Checkpoint ep=4000: Avg Time=273.55 | Improvement=-2.73%
+Checkpoint ep=5000: Avg Time=242.76 | Improvement=+8.83%
+Checkpoint ep=6000: Avg Time=255.56 | Improvement=+4.02%
+Checkpoint ep=7000: Avg Time=274.26 | Improvement=-3.00%
+Checkpoint ep=8000: Avg Time=274.58 | Improvement=-3.12%
+Gen 3 Final: ep=5000 | Avg Time: 242.76 | Improvement: +8.83%
+Training Time: 27.04 minutes
+
+====
+GEN 4 CHECKPOINT EVALUATION
+Checkpoint ep=1000: Avg Time=278.69 | Improvement=-4.66%
+Checkpoint ep=2000: Avg Time=262.57 | Improvement=+1.39%
+Checkpoint ep=3000: Avg Time=276.86 | Improvement=-3.97%
+Checkpoint ep=4000: Avg Time=288.07 | Improvement=-8.19%
+Checkpoint ep=5000: Avg Time=251.61 | Improvement=+5.51%
+Checkpoint ep=6000: Avg Time=261.87 | Improvement=+1.66%
+Checkpoint ep=7000: Avg Time=271.69 | Improvement=-2.03%
+Checkpoint ep=8000: Avg Time=289.43 | Improvement=-8.70%
+Gen 4 Final: ep=5000 | Avg Time: 251.61 | Improvement: +5.51%
+Training Time: 10.08 minutes
+
+====
+GEN 5 CHECKPOINT EVALUATION
+Checkpoint ep=1000: Avg Time=275.16 | Improvement=-3.33%
+Checkpoint ep=2000: Avg Time=273.46 | Improvement=-2.70%
+Checkpoint ep=3000: Avg Time=272.71 | Improvement=-2.42%
+Gen 5 Final: ep=3000 | Avg Time: 272.71 | Improvement: -2.42%

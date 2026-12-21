@@ -1,0 +1,34 @@
+{
+  "final": {
+    "val_los": 332.18085553850534,
+    "test_los": 336.9541892534788,
+    "train_minutes": 46.0,
+    "total_minutes": 46.4,
+    "info": {
+      "n_train_cases": 4000,
+      "episodes": 4000,
+      "final_reward_mean_100": -968.9929999999999,
+      "best_val_los": 332.18085553850534,
+      "candidates": [
+        {
+          "seed": 1,
+          "val_los": 359.7215166984366,
+          "episodes": 4000,
+          "final_reward_mean_100": -995.7579999999999
+        },
+        {
+          "seed": 1001,
+          "val_los": 332.18085553850534,
+          "episodes": 4000,
+          "final_reward_mean_100": -968.9929999999999
+        },
+        {
+          "seed": 2001,
+          "val_los": 355.12345123024113,
+          "episodes": 4000,
+          "final_reward_mean_100": -988.1829999999998
+        }
+      ]
+    }
+  }
+}

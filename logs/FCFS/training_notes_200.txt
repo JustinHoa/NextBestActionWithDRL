@@ -1,5 +1,0 @@
-
-=== Baseline: FCFS ===
-Random base Avg Time: 266.28
-====
-Avg Time: 273.68 | Improve Percentage: -2.78%

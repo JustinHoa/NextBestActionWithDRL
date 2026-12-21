@@ -11,6 +11,7 @@ import sys
 # Thêm đường dẫn root để import được package 'agents' và 'common'
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 
+from simulation.sim_output import save_run_outputs, patient_details
 from common.utils import DEVICE, STATE_SIZE, ACTION_SIZE
 # Import tất cả các agent để dễ dàng thay đổi
 from agents.dqn_agent import DQNAgent
@@ -19,12 +20,15 @@ from agents.dueling_agent import DuelingAgent
 from agents.rainbow_agent import RainbowAgent
 from agents.per_dqn_agent import PerDqnAgent
 from agents.multi_step_dqn_agent import MultiStepDqnAgent
+from simulation.scenario_common import generate_patient_scenarios as _generate_patient_scenarios
+from common.env_common import LAB_RESULT_DELAYS, new_lab_ready, lab_features, lab_wait_before_conclusion
+from common import env_common as _EC
 
 # --- CONFIG ---
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 RAW_DATA_DIR = os.path.join(ROOT_DIR, "data", "raw")
 EVAL_DATA_DIR = os.path.join(ROOT_DIR, "data", "evaluate")
-ACTIVITY_INFO_PATH = os.path.join(RAW_DATA_DIR, "activity_info.json")
+ACTIVITY_INFO_PATH = _EC.activity_info_path()   # mặc định data/raw/activity_info.json (V2: activity_info_v2.json)
 
 # Load global simulation data
 with open(ACTIVITY_INFO_PATH, 'r', encoding='utf-8') as f:
@@ -75,15 +79,48 @@ class HealthCheckCenter:
         self.resources = {name: simpy.Resource(env, data["staff"]) for name, data in activity_info.items()}
         self.current_patient_count = {name: 0 for name in activity_info}
         self.finished_patient_count = 0
+        # D35 phương án 1 (state mean-field): bệnh nhân đang trong hệ thống + lịch sử chọn gần đây (chỉ được dùng khi
+        # agent có state_mode == "meanfield"; không ảnh hưởng hành vi của agent khác)
+        self.active_patients = {}
+        self.recent_choices = []          # (thời điểm, chỉ số hoạt động) theo thứ tự thời gian
 
     def get_queue_status_array(self):
         return np.array([self.current_patient_count[name] for name in activity_names_list])
 
 
+MF_WINDOW = 10.0        # phút — cửa sổ "tốc độ chọn gần đây"
+MF_DEMAND_NORM = 100.0  # chuẩn hoá nhu cầu còn lại (số bệnh nhân)
+MF_RATE_NORM = 20.0     # chuẩn hoá số lần chọn trong cửa sổ
+
+
+def mean_field_features(center, patient, now):
+    """D35 phương án 1 — 42 chiều: (1) nhu cầu còn lại: số bệnh nhân KHÁC đang trong hệ thống chưa làm và cần làm từng
+    hoạt động (theo nhóm BN) / MF_DEMAND_NORM; (2) tốc độ chọn gần đây: số lần mỗi hoạt động được chọn trong MF_WINDOW phút
+    gần nhất / MF_RATE_NORM (≈ hành động trung bình của tác tử khác, Mean Field MARL — Yang et al., ICML 2018)."""
+    demand = np.zeros(21)
+    for pid, p in center.active_patients.items():
+        if pid == patient.id:
+            continue
+        need = np.ones(21)
+        if p.gender == "Male":
+            need[8] = need[9] = 0            # phụ khoa, khám vú
+        elif p.marital == "Single":
+            need[8] = 0
+        demand += need * (1 - p.prefix)
+    rc = center.recent_choices
+    while rc and rc[0][0] < now - MF_WINDOW:
+        rc.pop(0)
+    rate = np.zeros(21)
+    for _, a in rc:
+        rate[a] += 1
+    return np.concatenate((demand / MF_DEMAND_NORM, rate / MF_RATE_NORM))
+
+
 class Coordinator:
-    def __init__(self, agent=None, total_sim_time=1440):
+    def __init__(self, agent=None, total_sim_time=1440, center=None):
         self.agent = agent
         self.total_sim_time = total_sim_time
+        self.center = center
 
     def predict(self, patient, current_queues_arr, current_time, candidates_names: list):
         candidate_indices = [name_to_id[name] - 1 for name in candidates_names]
@@ -101,14 +138,34 @@ class Coordinator:
         gender_code = 1 if patient.gender == "Male" else 0
         marital_code = 1 if patient.marital == "Married" else 0
 
-        state = np.concatenate(([gender_code, marital_code], patient.prefix, norm_wait, norm_time))
+        # A7: thời gian còn lại tới khi có kết quả máu / nước tiểu (ngay trước chiều thời gian)
+        lab = lab_features(patient.lab_ready, current_time)
+        state = np.concatenate(([gender_code, marital_code], patient.prefix, norm_wait, lab, norm_time))
 
         # Create Mask
         mask = np.zeros(ACTION_SIZE)
         for idx in candidate_indices: mask[idx] = 1.0
 
+        # G5: baseline cần thứ tự hoạt động đã làm + thời gian đã trôi qua (NBA, FORLAPS) nhận thêm ngữ cảnh.
+        # Agent không có observe_context thì không bị ảnh hưởng.
+        if hasattr(self.agent, "observe_context"):
+            self.agent.observe_context(history=list(patient.history),
+                                       elapsed=float(current_time - patient.start_time),
+                                       now=float(current_time))
+
+        # D23: huấn luyện vòng kín cần biết bệnh nhân nào đang quyết định (agent khác không bị ảnh hưởng)
+        if hasattr(self.agent, "observe_patient"):
+            self.agent.observe_patient(patient.id, float(current_time))
+
+        mean_field = getattr(self.agent, "state_mode", "base") == "meanfield"
+        if mean_field:
+            mf = mean_field_features(self.center, patient, current_time)
+            state = np.concatenate((state[:-(len(lab) + 1)], mf, state[-(len(lab) + 1):]))
+
         # Agent Act (eps=0 for pure exploitation)
         action_idx = self.agent.act(state, mask, eps=0.0)
+        if mean_field and action_idx in candidate_indices:
+            self.center.recent_choices.append((float(current_time), int(action_idx)))
 
         if action_idx not in candidate_indices:
             # Fallback an toàn: nếu agent chọn sai, chọn ngẫu nhiên từ các lựa chọn hợp lệ
@@ -118,17 +175,23 @@ class Coordinator:
 
 
 class Patient:
-    def __init__(self, env, center, pid, gender, marital, event_log):
+    def __init__(self, env, center, pid, gender, marital, event_log, service_times):
         self.env = env
         self.center = center
         self.id = pid
         self.gender = gender
         self.marital = marital
         self.event_log = event_log  # List to store logs
+        # Service time của từng hoạt động được sinh trước (common random numbers),
+        # nên không phụ thuộc vào policy hay thứ tự đi khám.
+        self.service_times = service_times
         self.prefix = np.zeros(21)
-        self.lab_results = {"blood": -1, "urine": -1}
+        self.history = []                  # G5: chỉ số hoạt động đã hoàn thành, theo thứ tự thời gian
+        self.lab_ready = new_lab_ready()   # A7: thời điểm có kết quả xét nghiệm (None = chưa lấy mẫu)
         self.start_time = 0
         self.end_time = 0
+        self.service_total = 0.0   # thời gian phục vụ thật (cố định theo kịch bản, CRN)
+        self.lab_wait = 0.0        # chờ kết quả XN trước Conclusion
 
     def do_activity(self, activity_name):
         # Log Start
@@ -139,22 +202,24 @@ class Patient:
 
         with res.request() as req:
             yield req
-            # Processing time calculation
-            data = activity_info[activity_name]
-            if isinstance(data["mean_time"], dict):
-                mean = (data["mean_time"]["Cash"] + data["mean_time"]["Credit"]) / 2
-            else:
-                mean = data["mean_time"]
-            duration = random.triangular(mean * 0.8, mean * 1.2, mean)
+            if _EC.V2:                          # V2: nhận người trong giờ nghỉ trưa -> chờ hết giờ nghỉ
+                st = _EC.service_start(self.env.now)
+                if st > self.env.now:
+                    yield self.env.timeout(st - self.env.now)
+            # Processing time: lấy từ kịch bản đã sinh trước
+            duration = self.service_times[activity_name]
 
             yield self.env.timeout(duration)
 
-            # Lab results logic
-            if activity_name == "Blood Test": self.lab_results["blood"] = self.env.now + 60
-            if activity_name == "Urine Test": self.lab_results["urine"] = self.env.now + 45
+            self.service_total += duration
 
             idx = name_to_id[activity_name] - 1
+            # A7: lấy mẫu xong -> kết quả có sau 60 phút (máu) / 45 phút (nước tiểu); V2: X-ray 30 phút làm việc
+            if idx in LAB_RESULT_DELAYS:
+                self.lab_ready[idx] = (_EC.result_ready(idx, self.env.now) if _EC.V2
+                                       else self.env.now + LAB_RESULT_DELAYS[idx])
             self.prefix[idx] = 1
+            self.history.append(idx)
             self.center.current_patient_count[activity_name] -= 1
 
             # Log Complete
@@ -163,16 +228,19 @@ class Patient:
     def go_process(self, coordinator):
         # ... (Logic luồng đi khám giữ nguyên như cũ, chỉ rút gọn cho ngắn) ...
         self.start_time = self.env.now
+        self.center.active_patients[self.id] = self
         # Định nghĩa Group
         CLUSTER_1 = ["Eye Examination", "ENT Examination", "Dental Examination", "Gynecological Examination", "Breast Examination"]
-        CLUSTER_2 = ["Blood Test", "Urine Test", "General Ultrasound", "Cardiac Ultrasound", "Chest X-ray"]
+        CLUSTER_2 = ["DEXA Bone Density Scan", "Chest X-ray", "In-depth Eye Examination", "General Ultrasound",
+                     "Urine Test", "ENT Endoscopy", "Electrocardiogram (ECG)", "Post-bronchodilator Spirometry",
+                     "Cardiac Ultrasound", "Blood Test"]
 
         # Filter candidates based on gender/marital
         c1 = [a for a in CLUSTER_1 if not ((a == "Gynecological Examination" and (self.gender == "Male" or self.marital == "Single")) or (a == "Breast Examination" and self.gender == "Male"))]
         c2 = list(CLUSTER_2)
 
         # 1. Start Seq
-        for act in ["Registration", "Payment", "Measure Vital Signs", "General Medicine Examination"]:
+        for act in ["Registration", "Payment", "Get Triage Number", "Measure Vital Signs", "General Medicine Examination"]:
             yield self.env.process(self.do_activity(act))
 
         # 2. Dynamic choice C1
@@ -189,20 +257,38 @@ class Patient:
             c2.remove(act)
             yield self.env.process(self.do_activity(act))
 
-        # 4. End Seq
+        # 4. End Seq — A7: chờ đủ kết quả xét nghiệm rồi mới vào Conclusion
+        lab_wait = lab_wait_before_conclusion(self.lab_ready, self.env.now)
+        if lab_wait > 0:
+            yield self.env.timeout(lab_wait)
+            self.lab_wait = float(lab_wait)
         yield self.env.process(self.do_activity("Conclusion"))
         self.end_time = self.env.now
         self.center.finished_patient_count += 1
+        self.center.active_patients.pop(self.id, None)
+        # D23: báo bệnh nhân đã xong cho agent huấn luyện vòng kín (agent khác không bị ảnh hưởng)
+        if coordinator.agent is not None and hasattr(coordinator.agent, "on_patient_done"):
+            coordinator.agent.on_patient_done(self.id, float(self.env.now))
 
 
-def run_simulation(num_patients=200, agent=None, version_output="0", is_model_run=False, seed=None, model_name="", gen_id=0):
+def generate_patient_scenarios(num_patients, rng):
+    """Sinh trước kịch bản bệnh nhân (common random numbers) — xem simulation/scenario_common.py."""
+    return _generate_patient_scenarios(num_patients, rng)
+
+
+def run_simulation(num_patients=200, agent=None, version_output="0", is_model_run=False, seed=None, model_name="", gen_id=0,
+                   *, save_logs=True, queue_log_path=None, event_log_path=None, return_details=False, verbose=True):
+    """Tùy chọn save_logs / queue_log_path / event_log_path / return_details / verbose: xem simulation/sim_output.py."""
     env = simpy.Environment()  # type: ignore
-    # Cố định seed cho các thư viện ngẫu nhiên để đảm bảo tính lặp lại
+    # Bộ sinh số của MÔI TRƯỜNG: tách riêng khỏi policy (common random numbers)
+    env_rng = random.Random(seed)
+    scenarios = generate_patient_scenarios(num_patients, env_rng)
+    # Bộ sinh số toàn cục giờ chỉ còn được policy dùng (random.choice của Random, epsilon-greedy...)
     if seed is not None:
         random.seed(seed)
         np.random.seed(seed)
     center = HealthCheckCenter(env)
-    coord = Coordinator(agent, total_sim_time=1440)
+    coord = Coordinator(agent, total_sim_time=1440, center=center)
 
     event_logs = []
     queue_logs = []
@@ -210,11 +296,22 @@ def run_simulation(num_patients=200, agent=None, version_output="0", is_model_ru
 
     # Generator
     def patient_gen(patient_list_ref):
-        for i in range(num_patients):
-            p = Patient(env, center, i, random.choice(["Male", "Female"]), random.choice(["Single", "Married"]), event_logs)
+        if _EC.V2:                              # V2: không nhận khách trong giờ nghỉ trưa
+            t_cum = 0.0
+            for i, sc in enumerate(scenarios):
+                at = _EC.shift_arrival(t_cum)
+                if at > env.now:
+                    yield env.timeout(at - env.now)
+                p = Patient(env, center, i, sc["gender"], sc["marital"], event_logs, sc["service_times"])
+                patient_list_ref.append(p)
+                env.process(p.go_process(coord))
+                t_cum += sc["interarrival"]
+            return
+        for i, sc in enumerate(scenarios):
+            p = Patient(env, center, i, sc["gender"], sc["marital"], event_logs, sc["service_times"])
             patient_list_ref.append(p)  # Thêm bệnh nhân vào danh sách được truyền vào
             env.process(p.go_process(coord))
-            yield env.timeout(random.expovariate(1.0 / 2.0))  # Arrive every ~2 mins
+            yield env.timeout(sc["interarrival"])
 
     # Monitor
     def monitor():
@@ -229,7 +326,7 @@ def run_simulation(num_patients=200, agent=None, version_output="0", is_model_ru
     env.run()
 
     agent_tag = _get_agent_tag(agent)
-    
+
     # Determine model name for file naming
     if model_name:
         file_model_name = model_name
@@ -241,45 +338,43 @@ def run_simulation(num_patients=200, agent=None, version_output="0", is_model_ru
     # Special handling for FORLAPS and LearningToAct (no gen_id in filename)
     is_offline_model = (version_output in ["forlaps", "learningtoact"])
 
-    # Lưu queue log nếu là lần chạy để sinh data cho thế hệ tiếp theo hoặc là lần chạy random đầu tiên
+    # Đường dẫn mặc định (hành vi cũ). Queue log mặc định chỉ ghi khi là lần chạy sinh data
+    # cho thế hệ tiếp theo hoặc là lần chạy random.
+    default_q = None
     if is_model_run or agent is None:
-        df_q = pd.DataFrame(queue_logs)
-        # Đảm bảo các cột được sắp xếp đúng thứ tự
-        cols = ['Time'] + [name for name in activity_names_list if name in df_q.columns]
-        df_q = df_q[cols]
         if is_random_base:
-            q_path = os.path.join(RAW_DATA_DIR, f"queue_log_{num_patients}_random_base.csv")
+            default_q = os.path.join(RAW_DATA_DIR, f"queue_log_{num_patients}_random_base.csv")
         elif is_offline_model:
-            q_path = os.path.join(RAW_DATA_DIR, f"queue_log_{num_patients}_{file_model_name}.csv")
+            default_q = os.path.join(RAW_DATA_DIR, f"queue_log_{num_patients}_{file_model_name}.csv")
         else:
-            q_path = os.path.join(RAW_DATA_DIR, f"queue_log_{num_patients}_{file_model_name}_gen_{gen_id}.csv")
-        df_q.to_csv(q_path, index=False)
-        print(f"✅ Saved QueueLog: {q_path}")
+            default_q = os.path.join(RAW_DATA_DIR, f"queue_log_{num_patients}_{file_model_name}_gen_{gen_id}.csv")
+    if is_random_base:
+        e_filename = f"event_log_{num_patients}_random_base.csv"
+    else:
+        # Parse checkpoint number from version_output if it contains checkpoint info
+        checkpoint_num = 0
+        if "ep" in version_output:
+            import re
+            match = re.search(r'ep(\d+)', version_output)
+            if match:
+                checkpoint_num = int(match.group(1))
+        e_filename = f"event_log_{num_patients}_{file_model_name}_gen_{gen_id}_checkpoint_{checkpoint_num}.csv"
 
-    # Luôn lưu event log để đánh giá
-    if len(event_logs) > 0:
-        df_e = pd.DataFrame(event_logs)
-        if is_random_base:
-            e_filename = f"event_log_{num_patients}_random_base.csv"
-        else:
-            # Parse checkpoint number from version_output if it contains checkpoint info
-            checkpoint_num = 0
-            if "ep" in version_output:
-                import re
-                match = re.search(r'ep(\d+)', version_output)
-                if match:
-                    checkpoint_num = int(match.group(1))
-            e_filename = f"event_log_{num_patients}_{file_model_name}_gen_{gen_id}_checkpoint_{checkpoint_num}.csv"
-        e_path = _unique_csv_path(EVAL_DATA_DIR, e_filename)
-        df_e.to_csv(e_path, index=False)
-        print(f"✅ Saved EventLog for evaluation: {e_path}")
+    q_path, e_path = save_run_outputs(
+        queue_logs, event_logs, patients_list, activity_names_list,
+        default_queue_path=default_q, default_event_path=os.path.join(EVAL_DATA_DIR, e_filename),
+        unique_event=True, save_logs=save_logs, queue_log_path=queue_log_path,
+        event_log_path=event_log_path, verbose=verbose)
 
-    print(f"✅ Simulation Version '{version_output}' finished.")
+    if verbose:
+        print(f"✅ Simulation Version '{version_output}' finished.")
 
     # Trả về thời gian khám trung bình để so sánh
-    # Tính toán thời gian từ danh sách bệnh nhân đã được thu thập
     total_times = [p.end_time - p.start_time for p in patients_list if hasattr(p, 'end_time') and p.end_time > 0]
-    return np.mean(total_times) if total_times else 0
+    avg_time = np.mean(total_times) if total_times else 0
+    if return_details:
+        return patient_details(patients_list, avg_time, q_path, e_path)
+    return avg_time
 
 # --- HELPER FUNCTION: Tự động chọn class Agent ---
 def get_agent(algo_name, model_path, state_size, action_size):

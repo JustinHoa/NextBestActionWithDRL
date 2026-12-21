@@ -4,7 +4,7 @@ from torch.nn.utils import clip_grad_norm_
 
 from agents.base_agent import BaseAgent
 from networks.dqn_net import StandardQNetwork
-from common.utils import DEVICE
+from common.utils import DEVICE, STATE_SIZE_STATIC_QUEUE, ACTION_SIZE_STATIC_QUEUE
 
 
 class StaticQueueDQNAgent(BaseAgent):
@@ -15,7 +15,7 @@ class StaticQueueDQNAgent(BaseAgent):
     - Uses standard DQN learning with action masking
     """
     
-    def __init__(self, state_size=66, action_size=22, seed=0, **kwargs):
+    def __init__(self, state_size=STATE_SIZE_STATIC_QUEUE, action_size=ACTION_SIZE_STATIC_QUEUE, seed=0, **kwargs):
         # Override state and action sizes
         self.state_size = state_size
         self.action_size = action_size

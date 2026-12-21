@@ -1,0 +1,26 @@
+{
+  "final": {
+    "val_los": 322.2143301364658,
+    "test_los": 330.25877883236177,
+    "train_minutes": 0.37,
+    "total_minutes": 0.61,
+    "info": {
+      "n_train_cases": 4000,
+      "mdp_states": 9978,
+      "mdp_edges": 18414,
+      "iterations": 9,
+      "changes_per_iter": [
+        2783,
+        1421,
+        469,
+        102,
+        24,
+        8,
+        4,
+        1,
+        0
+      ],
+      "converged": true
+    }
+  }
+}

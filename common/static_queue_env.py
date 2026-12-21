@@ -3,6 +3,12 @@ import pandas as pd
 import json
 import os
 
+from common.env_common import load_arrival_times, sample_start_idx
+from common.env_common import CONCLUSION_IDX, LAB_RESULT_DELAYS, new_lab_ready, lab_features, lab_wait_before_conclusion
+from common.env_common import TIME_NORM, compute_arrival_end_idx, ServiceTimeSampler, terminal_reward
+from common.env_common import activity_info_path as _default_activity_info_path, service_start, result_ready
+from common.env import TIME_REWARD_SCALE
+
 class StaticQueueEnv:
     """
     Environment with Static Queue Constraints:
@@ -12,7 +18,12 @@ class StaticQueueEnv:
     - Applies only to concurrent activities (Cluster 1 & 2)
     """
     
-    def __init__(self, state_size, action_size, data_path, activity_info_path='data/raw/activity_info.json'):
+    def __init__(self, state_size, action_size, data_path, activity_info_path=None):
+        # D63: khớp simulator — cùng file cấu hình (V2 / APIN_ACTIVITY_JSON) thay vì đọc cứng activity_info.json
+        if activity_info_path is None:
+            activity_info_path = _default_activity_info_path()
+        # "paper" = Eq.1 + Eq.2 (mặc định); "time" = −(thời gian thực của bước)/TIME_REWARD_SCALE (như dynamic)
+        self.reward_mode = "paper"
         self.state_size = state_size  # 66 dimensions
         self.action_size = action_size  # 22 (21 activities + 1 mock)
         self.WIN_REWARD = 100.0
@@ -56,7 +67,13 @@ class StaticQueueEnv:
         
         self.mean_time_arr = np.array(self.mean_time)
         self.staff_arr = np.array(self.staff)
-        
+
+        # B8: khoảng bệnh nhân thực sự đến; B1: lấy mẫu service time giống simulator
+        self.arrival_end_idx = compute_arrival_end_idx(self.queue_trace)
+        # B8: thời điểm đến thật (file kèm queue log) -> chọn thời điểm bắt đầu theo đúng phân phối đến
+        self.arrival_times = load_arrival_times(data_path)
+        self.service_sampler = ServiceTimeSampler(activity_info, self.mean_time_arr)
+
         # Static Queue Constraints: max_queue = 2 × staff
         self.max_queue = 2 * self.staff_arr
         
@@ -83,13 +100,16 @@ class StaticQueueEnv:
         queue_utilization = self.queues / self.max_queue
         queue_utilization = np.clip(queue_utilization, 0.0, 1.0)
         
-        norm_current_time = np.array([self.total_time / self.max_trace_len])
-        
+        # B2: đồng hồ hệ thống / 1440, giống simulator (env.now / 1440)
+        norm_current_time = np.array([(self.start_time_idx + self.total_time) / TIME_NORM])
+
         return np.concatenate((
             self.features,
             self.blanks,
             norm_wait_time,
             queue_utilization,
+            # A7: thời gian còn lại tới khi có kết quả máu / nước tiểu (ngay trước chiều thời gian)
+            lab_features(self.lab_ready, self.start_time_idx + self.total_time),
             norm_current_time
         ))
     
@@ -114,8 +134,10 @@ class StaticQueueEnv:
         self.blanks = np.zeros(21)
         self.done = False
         self.goal_mask = self._create_goal_mask()
-        self.start_time_idx = np.random.randint(0, max(1, self.max_trace_len - 100))
+        # B8: thời điểm đến phân bố đều trong khoảng bệnh nhân thực sự đến
+        self.start_time_idx = sample_start_idx(self.arrival_times, self.arrival_end_idx)
         self.queues = self._get_queues_at(self.start_time_idx)
+        self.lab_ready = new_lab_ready()   # A7
         self.mock_action_count = 0
         return self._get_state()
     
@@ -197,24 +219,62 @@ class StaticQueueEnv:
             return self._get_state(), 0.0, self.done
         
         # Handle mock action (index 21)
+        # B14: mock chỉ hợp lệ khi MỌI hoạt động đều đầy -> agent không có lựa chọn nào khác.
+        # Gộp các phút chờ bắt buộc liên tiếp thành MỘT transition (semi-MDP: chỉ giữ các thời điểm
+        # thực sự phải ra quyết định): chờ từng phút cho tới khi có ít nhất một hoạt động còn chỗ,
+        # phạt MOCK_PENALTY cho mỗi phút đã chờ. Không mất quyết định nào vì trong lúc chờ không có lựa chọn.
         if action == 21:
-            self.mock_action_count += 1
-            self.total_time += 1.0  # Wait 1 minute
-            
-            # Update queues after 1 minute
-            current_trace_idx = self.start_time_idx + int(self.total_time)
-            self.queues = self._get_queues_at(current_trace_idx)
-            
-            return self._get_state(), self.MOCK_PENALTY, False
+            waited = 0
+            while True:
+                self.mock_action_count += 1
+                self.total_time += 1.0  # Wait 1 minute
+                waited += 1
+
+                # Update queues after 1 minute
+                current_trace_idx = self.start_time_idx + int(self.total_time)
+                self.queues = self._get_queues_at(current_trace_idx)
+
+                # Dừng khi đã có hoạt động còn chỗ (hoặc chặn an toàn sau 1 ngày)
+                if self.get_action_mask()[:21].sum() > 0 or waited >= int(TIME_NORM):
+                    break
+
+            if self.reward_mode == "time":
+                return self._get_state(), -waited / TIME_REWARD_SCALE, False
+            return self._get_state(), self.MOCK_PENALTY * waited, False
         
         # Normal action (0-20)
+        t_before = self.total_time
         mask_before = self.get_action_mask()
+
+        # A7: trước Conclusion phải chờ đủ kết quả xét nghiệm (giống simulator)
+        if action == CONCLUSION_IDX:
+            lab_wait = lab_wait_before_conclusion(self.lab_ready, self.start_time_idx + self.total_time)
+            if lab_wait > 0:
+                self.total_time += lab_wait
+                self.queues = self._get_queues_at(self.start_time_idx + int(self.total_time))
         
         current_q = self.queues[action]
+        # w_t(a_t): thời gian chờ ước lượng (reward từng bước, Eq. 1)
         time_action = round((current_q * self.mean_time_arr[action]) / self.staff_arr[action], 2)
-        
+        # B1: thời gian thực trôi qua = chờ + được phục vụ
+        service_time = self.service_sampler.sample(action)
+
+        # B7: w̄_t tính TẠI THỜI ĐIỂM QUYẾT ĐỊNH t (trước khi nhảy thời gian), đúng Eq. 1
+        all_wait = (self.queues * self.mean_time_arr) / self.staff_arr
+        valid_idx = np.where(mask_before[:21] == 1.0)[0]
+        if len(valid_idx) > 0:
+            avg_wait = float(np.mean(all_wait[valid_idx]))
+        else:
+            avg_wait = float(np.mean(all_wait))
+
         self.blanks[action] = 1
-        self.total_time += time_action
+        # D63 (V2): bắt đầu phục vụ rơi vào giờ nghỉ trưa -> chờ tới hết giờ nghỉ (không V2: service_start(t) = t)
+        t_abs = self.start_time_idx + self.total_time + time_action
+        self.total_time += time_action + (service_start(t_abs) - t_abs) + service_time
+
+        # A7: lấy mẫu xong -> kết quả có sau 60 phút (máu) / 45 phút (nước tiểu); V2: X-ray 30 phút làm việc
+        if action in LAB_RESULT_DELAYS:
+            self.lab_ready[action] = result_ready(action, self.start_time_idx + self.total_time)
         
         # Time Travel
         current_trace_idx = self.start_time_idx + int(self.total_time)
@@ -222,20 +282,13 @@ class StaticQueueEnv:
         
         # Reward Calculation
         if np.array_equal(self.blanks, self.goal_mask):
-            # Terminal reward: normalize by total_time to avoid dominating intermediate rewards
-            MAX_TIME = 1200.0
-            total = min(self.total_time, MAX_TIME)
-            # Scale terminal reward to be comparable to intermediate rewards
-            reward = 10.0 - (total / MAX_TIME) * 10.0  # Range: [0, 10]
+            # B13: thưởng cuối Eq. 2, dùng chung cho mọi env (env_common.terminal_reward)
+            reward = terminal_reward(self.total_time)
             self.done = True
         else:
-            all_wait = (self.queues * self.mean_time_arr) / self.staff_arr
-            valid_idx = np.where(mask_before[:21] == 1.0)[0]
-            if len(valid_idx) > 0:
-                avg_wait = float(np.mean(all_wait[valid_idx]))
-            else:
-                avg_wait = float(np.mean(all_wait))
             reward = 0.1 * (avg_wait - time_action) - 0.1
             self.done = False
-        
+        if self.reward_mode == "time":
+            reward = -(self.total_time - t_before) / TIME_REWARD_SCALE
+
         return self._get_state(), reward, self.done

@@ -9,18 +9,21 @@ import torch
 
 # --- GLOBAL CONSTANTS ---
 DEVICE = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
-STATE_SIZE = 45
+# A7: mọi state có thêm 2 chiều "thời gian còn lại tới khi có kết quả máu / nước tiểu", đặt ngay trước norm_time
+STATE_SIZE = 47  # [gender, marital, 21 blanks, 21 waiting_times, 2 lab_remaining, 1 norm_time]
 ACTION_SIZE = 21
 
 # Queue-constrained variants
-STATE_SIZE_STATIC_QUEUE = 66  # [gender, marital, 21 blanks, 21 waiting_times, 21 queue_utilization, 1 norm_time]
+STATE_SIZE_STATIC_QUEUE = 68  # [gender, marital, 21 blanks, 21 waiting_times, 21 queue_utilization, 2 lab_remaining, 1 norm_time]
 ACTION_SIZE_STATIC_QUEUE = 22  # 21 activities + 1 mock action
 
-STATE_SIZE_DYNAMIC_QUEUE = 87  # [gender, marital, 21 blanks, 21 waiting_times, 21 queue_utilization, 21 is_expanded, 1 norm_time]
+# Dùng chung cho dynamic / linear / gauss / random: 21 chiều thứ 4 lần lượt là is_expanded / capacity_multiplier / capacity_ratio
+STATE_SIZE_DYNAMIC_QUEUE = 89  # [gender, marital, 21 blanks, 21 waiting_times, 21 queue_utilization, 21 capacity_info, 2 lab_remaining, 1 norm_time]
 ACTION_SIZE_DYNAMIC_QUEUE = 21  # 21 activities (no mock action)
 
-STATE_SIZE_PRIORITY_QUEUE = 86  # [gender, marital, 21 blanks, 21 queues, 21 emergency_flags, 21 mock_queues]
-ACTION_SIZE_PRIORITY_QUEUE = 22  # 21 activities + 1 mock action
+# B5: priority dùng cùng cấu trúc với env unlimited + 1 chiều is_emergency; không giới hạn hàng đợi -> không có mock
+STATE_SIZE_PRIORITY_QUEUE = 48  # [gender, marital, 21 blanks, 21 waiting_times, 1 is_emergency, 2 lab_remaining, 1 norm_time]
+ACTION_SIZE_PRIORITY_QUEUE = 21  # 21 activities (no mock action)
 
 # --- TRAINING CONFIG ---
 _BASE_TRAIN_CONFIG = {
@@ -95,113 +98,8 @@ _PENALTY_DQN_CONFIG = {
     },
 }
 
-_STATIC_QUEUE_DQN_CONFIG = {
-    1: {
-        "description": "StaticQueueDQN Gen 1 - Train from scratch with static queue constraints",
-        "data_file": "data/raw/queue_log_200_Random_gen_0.csv",
-        "episodes": 10000,
-        "lr": 1e-4,
-        "eps_start": 1.0,
-        "eps_decay": 0.999,
-        "eps_end": 0.01,
-        "load_model": None,
-        "save_name": "final_200_gen_1.pth",
-    },
-    2: {
-        "description": "StaticQueueDQN Gen 2 - Fine-tune on Gen 1 data",
-        "data_file": "data/raw/queue_log_200_StaticQueueDQN_gen_1.csv",
-        "episodes": 8000,
-        "lr": 3e-5,
-        "eps_start": 0.5,
-        "eps_decay": 0.999,
-        "eps_end": 0.05,
-        "load_model": "final_200_gen_1.pth",
-        "save_name": "final_200_gen_2.pth",
-    },
-    3: {
-        "description": "StaticQueueDQN Gen 3 - Aggressive fine-tune",
-        "data_file": "data/raw/queue_log_200_StaticQueueDQN_gen_2.csv",
-        "episodes": 6000,
-        "lr": 1e-5,
-        "eps_start": 0.3,
-        "eps_decay": 0.999,
-        "eps_end": 0.01,
-        "load_model": "final_200_gen_2.pth",
-        "save_name": "final_200_gen_3.pth",
-    },
-}
-
-_DYNAMIC_QUEUE_DQN_CONFIG = {
-    1: {
-        "description": "DynamicQueueDQN Gen 1 - Train from scratch with dynamic queue expansion",
-        "data_file": "data/raw/queue_log_200_Random_gen_0.csv",
-        "episodes": 10000,
-        "lr": 1e-4,
-        "eps_start": 1.0,
-        "eps_decay": 0.999,
-        "eps_end": 0.01,
-        "load_model": None,
-        "save_name": "final_200_gen_1.pth",
-    },
-    2: {
-        "description": "DynamicQueueDQN Gen 2 - Fine-tune on Gen 1 data",
-        "data_file": "data/raw/queue_log_200_DynamicQueueDQN_gen_1.csv",
-        "episodes": 8000,
-        "lr": 3e-5,
-        "eps_start": 0.5,
-        "eps_decay": 0.999,
-        "eps_end": 0.05,
-        "load_model": "final_200_gen_1.pth",
-        "save_name": "final_200_gen_2.pth",
-    },
-    3: {
-        "description": "DynamicQueueDQN Gen 3 - Aggressive fine-tune",
-        "data_file": "data/raw/queue_log_200_DynamicQueueDQN_gen_2.csv",
-        "episodes": 6000,
-        "lr": 1e-5,
-        "eps_start": 0.3,
-        "eps_decay": 0.999,
-        "eps_end": 0.01,
-        "load_model": "final_200_gen_2.pth",
-        "save_name": "final_200_gen_3.pth",
-    },
-}
-
-_PRIORITY_QUEUE_DQN_CONFIG = {
-    1: {
-        "description": "Gen 1: Train from scratch with priority queue",
-        "data_file": "data/raw/queue_log_200_Random_gen_0.csv",
-        "episodes": 10000,
-        "lr": 1e-4,
-        "eps_start": 1.0,
-        "eps_decay": 0.999,
-        "eps_end": 0.01,
-        "load_model": None,
-        "save_name": "final_200_gen_1.pth",
-    },
-    2: {
-        "description": "Gen 2: Fine-tune on Gen 1 data",
-        "data_file": "data/raw/queue_log_200_PriorityQueueDQN_gen_1.csv",
-        "episodes": 8000,
-        "lr": 3e-5,
-        "eps_start": 0.3,
-        "eps_decay": 0.999,
-        "eps_end": 0.01,
-        "load_model": "final_200_gen_1.pth",
-        "save_name": "final_200_gen_2.pth",
-    },
-    3: {
-        "description": "Gen 3: Aggressive fine-tune",
-        "data_file": "data/raw/queue_log_200_PriorityQueueDQN_gen_2.csv",
-        "episodes": 6000,
-        "lr": 1e-5,
-        "eps_start": 0.1,
-        "eps_decay": 0.999,
-        "eps_end": 0.01,
-        "load_model": "final_200_gen_2.pth",
-        "save_name": "final_200_gen_3.pth",
-    },
-}
+# D20 (2026-11-30): mọi môi trường hàng đợi dùng CÙNG lịch 5 generation như unlimited (Table 3).
+# Lịch 3 generation cũ (10k/8k/6k, ε-decay 0.999) đã bỏ — chỉ train @200, các mức tải khác đánh giá nguyên policy.
 
 TRAIN_CONFIGS = {
     "DQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
@@ -212,47 +110,47 @@ TRAIN_CONFIGS = {
     "Rainbow": copy.deepcopy(_BASE_TRAIN_CONFIG),
     "PenaltyDQN": copy.deepcopy(_PENALTY_DQN_CONFIG),
     # Static Queue Variants
-    "StaticQueueDQN": copy.deepcopy(_STATIC_QUEUE_DQN_CONFIG),
-    "StaticQueueDDQN": copy.deepcopy(_STATIC_QUEUE_DQN_CONFIG),
-    "StaticQueueDueling": copy.deepcopy(_STATIC_QUEUE_DQN_CONFIG),
-    "StaticQueuePerDQN": copy.deepcopy(_STATIC_QUEUE_DQN_CONFIG),
-    "StaticQueueRainbow": copy.deepcopy(_STATIC_QUEUE_DQN_CONFIG),
-    "StaticQueueMultiStepDQN": copy.deepcopy(_STATIC_QUEUE_DQN_CONFIG),
+    "StaticQueueDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "StaticQueueDDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "StaticQueueDueling": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "StaticQueuePerDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "StaticQueueRainbow": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "StaticQueueMultiStepDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
     # Dynamic Queue Variants
-    "DynamicQueueDQN": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
-    "DynamicQueueDDQN": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
-    "DynamicQueueDueling": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
-    "DynamicQueuePerDQN": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
-    "DynamicQueueRainbow": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
-    "DynamicQueueMultiStepDQN": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
+    "DynamicQueueDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "DynamicQueueDDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "DynamicQueueDueling": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "DynamicQueuePerDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "DynamicQueueRainbow": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "DynamicQueueMultiStepDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
     # Linear Dynamic Queue Variants
-    "LinearDynamicQueueDQN": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
-    "LinearDynamicQueueDDQN": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
-    "LinearDynamicQueueDueling": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
-    "LinearDynamicQueuePerDQN": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
-    "LinearDynamicQueueRainbow": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
-    "LinearDynamicQueueMultiStepDQN": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
+    "LinearDynamicQueueDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "LinearDynamicQueueDDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "LinearDynamicQueueDueling": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "LinearDynamicQueuePerDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "LinearDynamicQueueRainbow": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "LinearDynamicQueueMultiStepDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
     # Gauss Dynamic Queue Variants
-    "GaussDynamicQueueDQN": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
-    "GaussDynamicQueueDDQN": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
-    "GaussDynamicQueueDueling": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
-    "GaussDynamicQueuePerDQN": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
-    "GaussDynamicQueueRainbow": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
-    "GaussDynamicQueueMultiStepDQN": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
+    "GaussDynamicQueueDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "GaussDynamicQueueDDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "GaussDynamicQueueDueling": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "GaussDynamicQueuePerDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "GaussDynamicQueueRainbow": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "GaussDynamicQueueMultiStepDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
     # Random Dynamic Queue Variants
-    "RandomDynamicQueueDQN": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
-    "RandomDynamicQueueDDQN": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
-    "RandomDynamicQueueDueling": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
-    "RandomDynamicQueuePerDQN": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
-    "RandomDynamicQueueRainbow": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
-    "RandomDynamicQueueMultiStepDQN": copy.deepcopy(_DYNAMIC_QUEUE_DQN_CONFIG),
+    "RandomDynamicQueueDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "RandomDynamicQueueDDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "RandomDynamicQueueDueling": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "RandomDynamicQueuePerDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "RandomDynamicQueueRainbow": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "RandomDynamicQueueMultiStepDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
     # Priority Queue Variants
-    "PriorityQueueDQN": copy.deepcopy(_PRIORITY_QUEUE_DQN_CONFIG),
-    "PriorityQueueDDQN": copy.deepcopy(_PRIORITY_QUEUE_DQN_CONFIG),
-    "PriorityQueueDueling": copy.deepcopy(_PRIORITY_QUEUE_DQN_CONFIG),
-    "PriorityQueuePerDQN": copy.deepcopy(_PRIORITY_QUEUE_DQN_CONFIG),
-    "PriorityQueueRainbow": copy.deepcopy(_PRIORITY_QUEUE_DQN_CONFIG),
-    "PriorityQueueMultiStepDQN": copy.deepcopy(_PRIORITY_QUEUE_DQN_CONFIG),
+    "PriorityQueueDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "PriorityQueueDDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "PriorityQueueDueling": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "PriorityQueuePerDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "PriorityQueueRainbow": copy.deepcopy(_BASE_TRAIN_CONFIG),
+    "PriorityQueueMultiStepDQN": copy.deepcopy(_BASE_TRAIN_CONFIG),
 }
 
 

@@ -1,0 +1,7 @@
+{
+ "Greedy": 237.42683714432636,
+ "LabFirstGreedy": 238.05500975068966,
+ "ResultsFirstFixedOrder": 249.11292929602592,
+ "BottleneckFirstFO": 250.3303964503692,
+ "FixedOrder": 269.8157540666512
+}

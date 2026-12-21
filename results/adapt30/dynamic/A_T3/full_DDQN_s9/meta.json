@@ -1,0 +1,15 @@
+{
+ "env": "dynamic",
+ "scen": "A",
+ "T": 3,
+ "variant": "full",
+ "seed": 9,
+ "seq": 9,
+ "night_eps": 1500,
+ "surge_days": [
+  8,
+  11
+ ],
+ "algo": "DDQN",
+ "lr": 0.0001
+}

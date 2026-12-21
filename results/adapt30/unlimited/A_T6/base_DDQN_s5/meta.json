@@ -1,0 +1,15 @@
+{
+ "env": "unlimited",
+ "scen": "A",
+ "T": 6,
+ "variant": "base",
+ "seed": 5,
+ "seq": 5,
+ "night_eps": 1500,
+ "surge_days": [
+  4,
+  14
+ ],
+ "algo": "DDQN",
+ "lr": 0.0001
+}

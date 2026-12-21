@@ -1,0 +1,21 @@
+{
+  "final": {
+    "val_los": 318.610632283087,
+    "test_los": 320.3457077732866,
+    "train_minutes": 0.55,
+    "total_minutes": 0.69,
+    "info": {
+      "n_train_cases": 4000,
+      "threshold_los": 426.8095630217854,
+      "n_cases": 4000,
+      "bad_frac": 0.25,
+      "states_after_pretrain": 3124,
+      "states_after_finetune": 3127,
+      "copies": 50,
+      "dropped_cases": 10074,
+      "reordered": 16008,
+      "rejected_by_rules": 3588,
+      "kept": 186338
+    }
+  }
+}

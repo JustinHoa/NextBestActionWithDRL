@@ -1,0 +1,15 @@
+{
+ "env": "dynamic",
+ "scen": "A",
+ "T": 6,
+ "variant": "full",
+ "seed": 6,
+ "seq": 6,
+ "night_eps": 1500,
+ "surge_days": [
+  11,
+  17
+ ],
+ "algo": "Dueling",
+ "lr": 0.0001
+}

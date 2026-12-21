@@ -34,11 +34,11 @@ class GreedyAgent:
         """
         Extract normalized waiting times from state.
         
-        State format: [gender, marital, prefix(21), norm_wait(21), norm_time(1)]
+        State format (mọi môi trường): [gender, marital, prefix(21), norm_wait(21), ..., norm_time(1)]
         - Indices 0-1: gender, marital
         - Indices 2-22: prefix (21 activities)
-        - Indices 23-43: norm_wait (21 activities) <- waiting time info
-        - Index 44: norm_time
+        - Indices 23-43: norm_wait (21 activities) <- waiting time info (giống nhau ở mọi môi trường)
+        - Các chiều sau đó tùy môi trường; chiều cuối là norm_time
         
         Returns:
             Array of normalized waiting times for each activity (21 values)

@@ -83,20 +83,20 @@
     "id": 12,
     "mean_time": 5,
     "mean_test_time": 45,
-    "staff": 2,
+    "staff": 3,
     "location": "C5"
   },
   "In-depth Eye Examination": {
     "id": 13,
     "mean_time": 5,
-    "staff": 1,
+    "staff": 3,
     "location": "C3",
     "mean_test_time": 0
   },
   "ENT Endoscopy": {
     "id": 14,
     "mean_time": 5,
-    "staff": 1,
+    "staff": 3,
     "location": "C6",
     "mean_test_time": 0
   },
@@ -110,21 +110,21 @@
   "Post-bronchodilator Spirometry": {
     "id": 16,
     "mean_time": 5,
-    "staff": 1,
+    "staff": 3,
     "location": "C8",
     "mean_test_time": 0
   },
   "General Ultrasound": {
     "id": 17,
     "mean_time": 8,
-    "staff": 4,
+    "staff": 5,
     "location": "C4",
     "mean_test_time": 0
   },
   "Cardiac Ultrasound": {
     "id": 18,
     "mean_time": 8,
-    "staff": 2,
+    "staff": 5,
     "location": "C9",
     "mean_test_time": 0
   },
@@ -138,7 +138,7 @@
   "DEXA Bone Density Scan": {
     "id": 20,
     "mean_time": 5,
-    "staff": 1,
+    "staff": 3,
     "location": "C1",
     "mean_test_time": 0
   },

@@ -4,18 +4,18 @@ from torch.nn.utils import clip_grad_norm_
 
 from agents.base_agent import BaseAgent
 from networks.dqn_net import StandardQNetwork
-from common.utils import DEVICE
+from common.utils import DEVICE, STATE_SIZE_DYNAMIC_QUEUE, ACTION_SIZE_DYNAMIC_QUEUE
 
 
 class DynamicQueueDQNAgent(BaseAgent):
     """
     DQN Agent for Dynamic Queue Environment.
-    - State size: 87 dimensions
+    - State size: STATE_SIZE_DYNAMIC_QUEUE (xem common/utils.py)
     - Action size: 21 (21 activities, no mock action)
     - Uses standard DQN learning with action masking
     """
-    
-    def __init__(self, state_size=87, action_size=21, seed=0, **kwargs):
+
+    def __init__(self, state_size=STATE_SIZE_DYNAMIC_QUEUE, action_size=ACTION_SIZE_DYNAMIC_QUEUE, seed=0, **kwargs):
         # Override state and action sizes
         self.state_size = state_size
         self.action_size = action_size

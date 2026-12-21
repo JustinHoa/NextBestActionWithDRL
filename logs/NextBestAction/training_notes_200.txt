@@ -1,8 +1,0 @@
-
-=== Train model: NextBestAction (Weinzierl 2020, k=5) ===
-Random base Avg Time: 266.28
-====
-Training Time: 0.30 minutes
-KPI Threshold: 266.28
-k_neighbors: 5
-Avg Time: 292.70 | Improve Percentage: -9.92%

@@ -24,7 +24,7 @@ class RainbowAgent(BaseAgent):
             action_size,
             seed,
             use_per=True,      # Bật Prioritized Replay
-            n_step=1,          # Bật Multi-step learning (3 bước), thử loại bỏ multistep. 
+            n_step=1,          # 1-step (KHÔNG multi-step; chú thích cũ ghi "3 bước" là sai — D64, paper ghi n = 1)
         )
 
         # Override mạng mặc định bằng RainbowQNetwork (Dueling + Noisy)
